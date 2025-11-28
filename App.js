@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { StyleSheet, Text, View, TextInput, Platform, FlatList, Pressable, Image } from 'react-native'
+import { StyleSheet, Text, View, TextInput, Platform, FlatList, Pressable, Image, Animated } from 'react-native'
 import DateTimePicker from '@react-native-community/datetimepicker'
 import * as ImagePicker from 'expo-image-picker' // *은 모든 기능 (카메라, 갤러리)
 
@@ -10,6 +10,7 @@ const App = () => {
   const [date, setDate] = useState(new Date())  // 날짜
   const [showPicker, setShowPicker] = useState(false) // 날짜 보여줄 지
   const [photo, setPhoto] = useState(null)  // 사진 찍은 거 넣을 곳
+  const [editId, setEditId] = useState(null)  // 수정
 
   // 날짜 형식
   const formatDate = (d) => {
@@ -21,9 +22,7 @@ const App = () => {
 
   // 날짜 바꾸면 바뀌는 함수
   const changeDate = (e, chDate) => {
-    if (Platform.OS === 'android' && Platform.OS === 'ios') {
-      setShowPicker(false)
-    }
+    setShowPicker(false)
 
     if (chDate) {
       setDate(chDate)
@@ -43,10 +42,34 @@ const App = () => {
     setTodos([newTodo, ...todos])
     setText('')
     setPhoto(null)
+
+    if (editId) {
+      setTodos(todos.map(item =>
+        item.id === editId
+          ? { ...item, title: text.trim(), date: formatDate(date), photos: photo }
+          : item
+      ))
+      setEditId(null)
+      setText('')
+      setPhoto(null)
+      return
+    }
+
   }
 
   const removeTodo = (id) => {
     setTodos(todos.filter((item) => item.id !== id))
+  }
+
+  const editTodo = (id) => {
+    const target = todos.find(t => t.id === id)
+    if (!target) return
+
+    setText(target.title)
+    setDate(new Date(target.date))
+    setPhoto(target.photos)
+
+    setEditId(id)
   }
 
   // 카메라 가져오기
@@ -88,25 +111,26 @@ const App = () => {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Todo List</Text>
+      <Text style={styles.title}>✔️ Todo List</Text>
       <View style={styles.inputR}>
         <TextInput style={styles.in} placeholder='할 일 입력' value={text} onChangeText={setText} />
         <Pressable style={styles.indate} onPress={() => setShowPicker(true)}>
           <Text>{formatDate(date)}</Text>
         </Pressable>
-        <Pressable style={styles.addBtn} onPress={addTodo}><Text>추가</Text></Pressable>
+
       </View>
       <View style={styles.imageRow}>
+        <View style={styles.photosCon} >
+          <Pressable onPress={getPhoto}><Text style={styles.photoText}>사진 찍기</Text></Pressable>
+          <Pressable onPress={getGallery}><Text style={styles.photoText}>갤러리</Text></Pressable>
+          <Pressable style={styles.addBtn} onPress={addTodo}><Text style={styles.addText}>추가</Text></Pressable>
+        </View>
         <View style={styles.imgBox}>
           {
             photo && (
               <Image source={{ uri: photo }} style={styles.img} />
             )
           }
-        </View>
-        <View style={styles.photosCon} >
-          <Pressable onPress={getPhoto}><Text style={styles.photoText}>사진 찍기</Text></Pressable>
-          <Pressable onPress={getGallery}><Text style={styles.photoText}>갤러리</Text></Pressable>
         </View>
       </View>
 
@@ -123,19 +147,30 @@ const App = () => {
           <Text>할 일이 없어요</Text>            // 자료가 하나도 없으면 
         }
         renderItem={({ item, idx }) => (
-          <Pressable style={styles.listBox} onLongPress={() => removeTodo(item.id)}>
-            <View>
-              <Image source={{ uri: item.photos }} style={{
-                width: '100%',
-                height: '100%'
-              }} />
+          <View style={styles.listBox} >
+            <View style={{ width: 60, height: 60 }}>
+              {item.photos && (
+                <Image
+                  source={{ uri: item.photos }}
+                  style={{ width: '100%', height: '100%', borderRadius: 8 }}
+                />
+              )}
             </View>
             <View style={styles.contentBox}>
               <Text style={styles.content}>{item.title}</Text>
-              <Text style={styles.date}>{item.date}</Text>
+              <View style={styles.dateBox}>
+                <Text style={styles.date}>{item.date}</Text>
+              </View>
             </View>
-            <Text style={styles.delBtn}> 길게 눌러서 삭제 </Text>
-          </Pressable>
+            <View style={styles.btns}>
+              <Pressable onPress={() => editTodo(item.id)}>
+                <Text style={styles.editBtn} > 수정 </Text>
+              </Pressable>
+              <Pressable onPress={() => removeTodo(item.id)}>
+                <Text style={styles.delBtn} > 삭제 </Text>
+              </Pressable>
+            </View>
+          </View>
         )}
       />
 
@@ -146,15 +181,16 @@ const App = () => {
 
 const styles = StyleSheet.create({
   container: {
-    marginTop: 70,
+    margin: 'auto',
     paddingLeft: 10,
     paddingRight: 10,
   },
   imgBox: {
-    width: 100,
-    height: 60,
+    width: 400,
+    height: 100,
     borderRadius: 10,
     borderWidth: 1,
+    borderColor: '#ccc',
     overflow: 'hidden',
   },
   img: {
@@ -164,38 +200,45 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 30,
+    textAlign: 'center'
   },
   inputR: {
     marginTop: 20,
     flexDirection: 'row',
+    justifyContent: 'center',
     gap: 10,
     marginBottom: 20,
   },
   in: {
     width: 200,
     borderWidth: 1,
-    borderColor: 'pink',
+    borderColor: '#ccc',
     padding: 12,
     borderRadius: 10,
   },
   addBtn: {
-    backgroundColor: 'pink',
-    paddingVertical: 10,
-    paddingHorizontal: 20,
+    backgroundColor: '#00C7B1',
+    paddingVertical: 15,
+    paddingHorizontal: 30,
     borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
+    marginLeft: 30,
+  },
+  addText: {
+    color: 'white',
+    fontSize: 23,
   },
   list: {
     borderWidth: 1,
-    borderColor: '#ccc',
+    borderColor: '#00C7B1',
     padding: 10,
     borderRadius: 10,
-    height: 300,
   },
   listBox: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: 10,
   },
   contentBox: {
@@ -207,12 +250,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     fontSize: 20,
   },
+  btns: {
+    flexDirection: 'row',
+    gap: 10,
+  },
   delBtn: {
     backgroundColor: 'tomato',
     color: 'white',
     borderRadius: 5,
     paddingVertical: 5,
     paddingHorizontal: 10,
+    alignSelf: 'center',
+  },
+  editBtn: {
+    backgroundColor: 'gold',
+    color: 'white',
+    borderRadius: 5,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    alignSelf: 'center',
   },
   datePicker: {
     borderWidth: 1,
@@ -220,32 +276,41 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     marginBottom: 20,
   },
+  dateBox: {
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  date: {
+    color: '#888',
+
+  },
   indate: {
     width: 100,
     borderWidth: 1,
-    borderColor: 'pink',
+    borderColor: '#ccc',
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   photosCon: {
     flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
     gap: 10,
   },
   imageRow: {
-    flexDirection: 'row',
-    gap: 20,
+    flexDirection: 'column',
+    gap: 10,
     marginBottom: 20,
   },
   photoText: {
-    fontSize: 20,
-    backgroundColor: '#f58aa1ff',
+    fontSize: 18,
+    backgroundColor: '#9FF8E5',
     width: 100,
-    height: 60,
+    height: 45,
     borderRadius: 8,
-    color: 'white',
     textAlign: 'center',
-    lineHeight: 60,
+    lineHeight: 50,
   }
 })
 

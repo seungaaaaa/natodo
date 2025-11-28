@@ -2,6 +2,11 @@
   "expo": {
     "name": "test03",
     "slug": "test03",
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
